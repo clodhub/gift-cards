@@ -1,0 +1,395 @@
+{
+  "name": "gift-cards",
+  "version": "0.1.0",
+  "sourceRevision": "219d7dc979278f850fe0efd83c5e11eee26c3217",
+  "title": "Gift cards",
+  "description": "Gift cards for an amount, a service or a pack of sessions: purchases kept from their payment (the provider's checkout or an app's payment sheet) with one-time fulfilment, cards the shop gives away, lookup, validation, redemption of a session or of part of an amount card's balance, and the purchases and cards of an address.",
+  "facilities": [
+    {
+      "id": "gift-cards",
+      "description": "Sell gift cards through hosted checkout or an app's payment sheet, keep each purchase and issue its card once, give cards away, and look up, check, value and redeem them, a session or part of a balance at a time"
+    }
+  ],
+  "provides": [
+    {
+      "id": "gift-cards",
+      "type": "com.clodhub/gift-cards",
+      "version": "1.0.0",
+      "path": "interfaces/gift-cards.json"
+    }
+  ],
+  "requires": [
+    {
+      "id": "records",
+      "type": "com.clodhub/records",
+      "version": "1.0.0",
+      "path": "interfaces/required-records.json"
+    },
+    {
+      "id": "voucher-codes",
+      "type": "com.clodhub/voucher-codes",
+      "version": "1.0.0",
+      "path": "interfaces/required-voucher-codes.json"
+    },
+    {
+      "id": "payments",
+      "type": "com.clodhub/payments",
+      "version": "1.0.0",
+      "path": "interfaces/required-payments.json"
+    }
+  ],
+  "collect": [
+    {
+      "id": "minimumAmount",
+      "type": "integer",
+      "grammar": "integer",
+      "required": false,
+      "secret": false,
+      "default": 3000
+    },
+    {
+      "id": "maximumAmount",
+      "type": "integer",
+      "grammar": "integer",
+      "required": false,
+      "secret": false,
+      "default": 50000
+    },
+    {
+      "id": "validityDays",
+      "type": "integer",
+      "grammar": "integer",
+      "required": false,
+      "secret": false,
+      "default": 365
+    }
+  ],
+  "dependencies": [],
+  "tools": {
+    "node": "26.5"
+  },
+  "suites": [
+    {
+      "id": "web",
+      "argv": [
+        "node",
+        "--test",
+        "tests/web.test.ts"
+      ]
+    }
+  ],
+  "templates": [
+    "implementation/web/settings.ts"
+  ],
+  "text": {
+    "purpose": "Gift cards for an amount (keeping a balance that staff take from in parts), for one service (worth that service's full price at booking, whatever it costs then), or for a pack of sessions of one service bought under a promotion. A purchase is kept with an id and a token from the moment its payment starts, on the payments component's hosted checkout or in an app's payment sheet; when the payment completes, `fulfil` issues the card exactly once, however often or however concurrently the provider repeats its webhook, and the buyer reads the purchase and its card with the id and token. Staff give cards away (`issueFree`), look them up and redeem a session, or part of an amount card's balance; the booking flow checks a card (`usable`), takes its value off the basket (`cardValue`) and uses it up when a customer cancels late (`consume`). A customer's wallet asks for the purchases and cards of a confirmed address. Codes come from the voucher-codes component; cards and purchases are documents of the records store's `giftCards` and `giftCardPurchases` collections. The rules (value against a basket, usability, the public and staff views, purchase checks and booking links) run in the browser as well as on the server.",
+    "userInputs": "`minimumAmount` and `maximumAmount` bound what an amount or service card may cost, in minor units of the shop's currency (3000 and 50000 are 30.00 and 500.00 EUR); a pack is priced by its promotion and not bound. `validityDays` is how long a card is valid from issue (365).",
+    "integration": "Server: create the service once per process with `createGiftCards({ records, codes, payments })`; cards take the payments client's currency. The purchase route passes the buyer's form to `checkout(input, payment, { pack })` with the service's price looked up in the catalogue (never taken from the browser) and, for a pack, the promotion's pack price; `payment` is `{ kind: \"checkout\", successUrl, cancelUrl }` for the provider's page, where the buyer is sent to the returned `checkout.url`, or `{ kind: \"sheet\", ephemeralKeyVersion }` for an app's payment sheet, which takes the returned `sheet`. The buyer keeps the returned `id` and `token`, and `purchase(id, token)` shows the purchase (pending, paid or expired) with its card once paid. The payments webhook passes every completed payment whose metadata `kind` is `gift` to `fulfil(summary)`; when `created` is true the application sends the card's emails, with `bookingPath(card, prefix)` as the booking link. Staff pages use `lookup`, `adminView`, `redeem` (with `{ amount }` to take part of an amount card) and `issueFree`; the public code check is `validate`. A customer's wallet (an app installed after the purchases) asks `purchasesByEmail(email)` and `cardsByEmail(email)` once email verification has confirmed the address. The reservations component takes the service as its optional gift-cards input (`usable`, `cardValue`, `consume`). Browser: the purchase form checks input with `validatePurchase` and the reserve page values a card with `cardValue`, both from the web entry module.",
+    "infrastructure": "No service or account of its own: cards and purchases are kept in the records store the application passes in, and payments use the payments component's account.",
+    "verification": "`tests/web.test.ts` checks the settings template and its defaults, the purchase checks (required fields, addresses in lower case, bounds for amount and service cards, packs), card values against a basket (an amount card by its balance), usability, the public and staff views, booking links, the purchase kept at checkout with its payment request and metadata, a payment that cannot start leaving no purchase, an app's sheet payment that does not expire, the purchase read by its id and token (pending, paid with its card, expired after its checkout's end, then paid by a late payment), the purchases and cards of an address, fulfilment once per payment under three concurrent deliveries, refused summaries (not paid, not a gift, no such purchase, another amount or currency), free cards and code collisions, lookups of typed codes, redemption of sessions under concurrency, balances taken in parts under concurrency, expiry, late-cancellation use, export and import of the cards and purchases with the records store, and the example. The gift-cards class suite (`classes/gift-cards-class/check.mjs`) checks the shared contract against any implementation with doubles of the records store, the voucher codes and a payments client.",
+    "scenarios": "Pablo buys Example Studio's Relaxing Massage card (60 minutes, 75.00 EUR) for Marta: the purchase is kept while he pays, the webhook issues `KQ7M-3TXA-HP9C` and the shop emails Marta the link `/reserve?item=relaxing-massage&minutes=60&locked=true&gift=KQ7M-3TXA-HP9C`. When the massage costs 80.00 EUR a year later, the card still pays for it. A regular customer buys a pack of five Deep Facials at 20% off; staff redeem one session at each visit and the card is used up on the fifth. A 100.00 EUR card pays 60.00 EUR at the desk and keeps 40.00 EUR for the next visit.",
+    "updates": "Patch updates replace the files only. Cards and purchases are documents of the records store's `giftCards` and `giftCardPurchases` collections (`interfaces/gift-card.schema.json`, `interfaces/gift-card-purchase.schema.json`), exported and imported with the rest of the store. Removing the component leaves the cards and purchases in the store, but nothing accepts them any more."
+  },
+  "agentInstructions": "Select this component for the gift-cards slot when the owner sells gift cards or promotion packs. Connect `records` to the shop's records store, `voucher-codes` to the voucher-codes component and `payments` to the payments component. Keep the amount bounds and validity unless the owner gives others; amounts are in minor units of the shop's currency.",
+  "developerInstructions": "Nothing to supply beyond the payments component's keys. Route completed checkouts with metadata kind `gift` from the payments webhook to `fulfil`, and look service prices up in the catalogue before `checkout`. If the shop requires a confirmed sender address, check it (email-verification) before `checkout`. Send the card emails after `fulfil` returns `created: true` and after `issueFree`; the message and names are the buyer's text, so escape them in HTML.",
+  "suitability": {
+    "format": 1,
+    "jobs": [
+      "gift-cards"
+    ],
+    "profiles": [
+      {
+        "id": "any",
+        "load": {},
+        "cost": "none",
+        "regions": [
+          "any"
+        ],
+        "compliance": []
+      }
+    ],
+    "notes": "No provider of its own: cards are kept by the records store and paid through the payments component, whose own profiles carry the limits."
+  },
+  "migration": {
+    "format": 1,
+    "stores": [
+      {
+        "id": "giftCards",
+        "schema": {
+          "name": "com.clodhub/gift-card",
+          "version": "1.0.0",
+          "file": "interfaces/gift-card.schema.json"
+        }
+      },
+      {
+        "id": "giftCardPurchases",
+        "schema": {
+          "name": "com.clodhub/gift-card-purchase",
+          "version": "1.0.0",
+          "file": "interfaces/gift-card-purchase.schema.json"
+        }
+      }
+    ],
+    "export": [
+      {
+        "format": "ndjson",
+        "portable": true,
+        "operation": "exportAll",
+        "description": "The records store's exportAll: the giftCards and giftCardPurchases collections' indexes, then one document line per card and purchase, dates as {\"$date\": ISO text}."
+      }
+    ],
+    "import": [
+      {
+        "format": "ndjson",
+        "portable": true,
+        "operation": "importAll"
+      }
+    ],
+    "steps": [],
+    "verification": {
+      "counts": true,
+      "checksums": "none: compare the exported lines of the giftCards and giftCardPurchases collections in the source and the destination",
+      "sampleReadBack": 20,
+      "endToEnd": "tests/web.test.ts"
+    },
+    "limits": {
+      "maxMegabytes": 100,
+      "requiresStop": true,
+      "cannotPreserve": [
+        "cards issued or redeemed, and purchases started or paid, while the export runs"
+      ]
+    },
+    "retention": {
+      "afterRemovalDays": 0
+    }
+  },
+  "infrastructure": {
+    "accounts": [],
+    "deployedReason": "No deployed service: a library the application's pages and server code call; cards live in the records store."
+  },
+  "modules": {
+    "web": "web/index.ts",
+    "server": "server/index.ts"
+  },
+  "toolchains": {
+    "server": [
+      {
+        "name": "node",
+        "versionRange": ">=26.5.0 <27.0.0",
+        "probe": [
+          "node",
+          "--version"
+        ],
+        "install": {
+          "macos": [
+            "brew",
+            "install",
+            "node"
+          ],
+          "windows": [
+            "winget",
+            "install",
+            "--exact",
+            "--id",
+            "OpenJS.NodeJS"
+          ],
+          "linux": null
+        },
+        "manual": "Without the package manager, install Node 26 from nodejs.org (the installer, or the zip or tar archive with its folder put first on PATH); on Linux also from the NodeSource repository."
+      }
+    ],
+    "web": [
+      {
+        "name": "node",
+        "versionRange": ">=26.5.0 <27.0.0",
+        "probe": [
+          "node",
+          "--version"
+        ],
+        "install": {
+          "macos": [
+            "brew",
+            "install",
+            "node"
+          ],
+          "windows": [
+            "winget",
+            "install",
+            "--exact",
+            "--id",
+            "OpenJS.NodeJS"
+          ],
+          "linux": null
+        },
+        "manual": "Without the package manager, install Node 26 from nodejs.org (the installer, or the zip or tar archive with its folder put first on PATH); on Linux also from the NodeSource repository."
+      }
+    ]
+  },
+  "upstream": [],
+  "compatibility": {
+    "runtimes": {
+      "node": ">=26.5.0 <27.0.0"
+    },
+    "frameworks": {},
+    "dependencies": [],
+    "styles": {
+      "scope": "none",
+      "namespaces": [],
+      "conflicts": []
+    }
+  },
+  "maintenance": {
+    "owners": [
+      "Level N Ltd"
+    ],
+    "contact": "https://github.com/clodhub/gift-cards/issues",
+    "repository": "https://github.com/clodhub/gift-cards",
+    "updates": {
+      "source": "https://github.com/clodhub/gift-cards/releases",
+      "strategy": "manual"
+    }
+  },
+  "classes": [
+    {
+      "reference": {
+        "name": "pkg:clod/com.clodhub/gift-cards-class",
+        "version": "1.0.0",
+        "digest": "342251ae75fd9fe501d0dcfd8df43ae9309cd031d883d15d282b360100d5cd4b"
+      },
+      "descriptor": {
+        "format": 3,
+        "name": "pkg:clod/com.clodhub/gift-cards-class",
+        "version": "1.0.0",
+        "title": "Gift cards",
+        "summary": "Gift cards for an amount, a service or a pack of sessions: online purchase and one-time fulfilment, free cards, lookup and redemption",
+        "category": "payments/checkout",
+        "presentation": "none",
+        "provides": [
+          {
+            "type": "com.clodhub/gift-cards",
+            "version": "1.0.0",
+            "path": "classes/gift-cards-class/gift-cards.json",
+            "modules": {
+              "web": [
+                "web/index.ts"
+              ],
+              "server": [
+                "server/index.ts"
+              ]
+            }
+          }
+        ],
+        "requires": [
+          {
+            "type": "com.clodhub/records",
+            "version": "1.0.0"
+          },
+          {
+            "type": "com.clodhub/voucher-codes",
+            "version": "1.0.0"
+          },
+          {
+            "type": "com.clodhub/payments",
+            "version": "1.0.0"
+          }
+        ],
+        "settings": {
+          "type": "object",
+          "properties": {
+            "minimumAmount": {
+              "type": "integer"
+            },
+            "maximumAmount": {
+              "type": "integer"
+            },
+            "validityDays": {
+              "type": "integer"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "inventory": [
+          {
+            "path": "classes/gift-cards-class/check.mjs",
+            "digest": "1f965752be99ec75142aabb62c769c5065cf877665b544988205da5ee084df89"
+          },
+          {
+            "path": "classes/gift-cards-class/doubles.mjs",
+            "digest": "4fdfde843c77ab2bb51b31c70ae25a2de58418b722bc2167cbe2a9d51138f259"
+          },
+          {
+            "path": "classes/gift-cards-class/gift-card-purchase.schema.json",
+            "digest": "b35713f921270d4207344d1f5d8e761a264b61a5f761b925a9519f34184f0433"
+          },
+          {
+            "path": "classes/gift-cards-class/gift-card.schema.json",
+            "digest": "4c45ada5a5c83810fb52be2ef5da802db5e89ef26a6293e4be2cc105eedfca37"
+          },
+          {
+            "path": "classes/gift-cards-class/gift-cards.json",
+            "digest": "9c89f9d2b231413700fbc514df639e72926cfe4cc313723ba16c4d3532167771"
+          },
+          {
+            "path": "classes/gift-cards-class/records.ts",
+            "digest": "f4989bd36054bae7fd4fe56744d16050d9bb464d5f79081fbd372635975c91c3"
+          },
+          {
+            "path": "classes/gift-cards-class/runtime.mjs",
+            "digest": "1d85f0dae92d5c6c859cd48a4211a933718ae3e168554a2b00806183c4b661f0"
+          }
+        ],
+        "verification": [
+          {
+            "id": "shared",
+            "root": "package",
+            "argv": [
+              "node",
+              "classes/gift-cards-class/check.mjs"
+            ],
+            "cwd": ".",
+            "prepare": [],
+            "tools": {
+              "node": "26.5"
+            },
+            "fixtures": [
+              "classes/gift-cards-class/check.mjs",
+              "classes/gift-cards-class/doubles.mjs",
+              "classes/gift-cards-class/records.ts"
+            ],
+            "locks": [],
+            "network": false,
+            "timeoutSeconds": 60,
+            "expectedExit": 0,
+            "scope": "required-local",
+            "requirements": []
+          }
+        ]
+      }
+    }
+  ],
+  "implements": [
+    {
+      "name": "pkg:clod/com.clodhub/gift-cards-class",
+      "version": "1.0.0",
+      "digest": "342251ae75fd9fe501d0dcfd8df43ae9309cd031d883d15d282b360100d5cd4b"
+    }
+  ],
+  "release": {
+    "channel": "features",
+    "fixes": []
+  },
+  "images": [],
+  "vulnerabilityWaivers": [],
+  "supportedPlatforms": [
+    "server",
+    "web"
+  ],
+  "licence": "Apache-2.0",
+  "licenceFile": "LICENCE",
+  "noticeFile": "NOTICE",
+  "platforms": [
+    "server",
+    "web"
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "id": "com.clodhub.gift-cards",
+  "name": "Gift cards",
+  "kind": "component",
+  "status": "example",
+  "package": "pkg:clod/com.clodhub/gift-cards",
+  "version": "0.1.0",
+  "ports": [
+    {
+      "id": "records",
+      "name": "Records",
+      "direction": "input",
+      "kind": "interface",
+      "type": "com.clodhub/records",
+      "version": "1.0.0",
+      "required": true,
+      "cardinality": "one"
+    },
+    {
+      "id": "voucher-codes",
+      "name": "Voucher codes",
+      "direction": "input",
+      "kind": "interface",
+      "type": "com.clodhub/voucher-codes",
+      "version": "1.0.0",
+      "required": true,
+      "cardinality": "one"
+    },
+    {
+      "id": "payments",
+      "name": "Payments",
+      "direction": "input",
+      "kind": "interface",
+      "type": "com.clodhub/payments",
+      "version": "1.0.0",
+      "required": true,
+      "cardinality": "one"
+    },
+    {
+      "id": "gift-cards",
+      "name": "Gift cards",
+      "direction": "output",
+      "kind": "interface",
+      "type": "com.clodhub/gift-cards",
+      "version": "1.0.0"
+    }
+  ],
+  "settings": [
+    {
+      "id": "minimumAmount",
+      "name": "Minimumamount",
+      "type": "number",
+      "required": false,
+      "secret": false,
+      "default": 3000
+    },
+    {
+      "id": "maximumAmount",
+      "name": "Maximumamount",
+      "type": "number",
+      "required": false,
+      "secret": false,
+      "default": 50000
+    },
+    {
+      "id": "validityDays",
+      "name": "Validitydays",
+      "type": "number",
+      "required": false,
+      "secret": false,
+      "default": 365
+    }
+  ]
+}
