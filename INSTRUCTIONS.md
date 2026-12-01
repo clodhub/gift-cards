@@ -3,7 +3,7 @@
 ## For the agent
 Select this component for the gift-cards slot when the owner sells gift cards or promotion packs. Connect `records` to the shop's records store, `voucher-codes` to the voucher-codes component and `payments` to the payments component. Keep the amount bounds and validity unless the owner gives others; amounts are in minor units of the shop's currency.
 
-- Select package `pkg:clod/com.clodhub/gift-cards` version `0.1.0`.
+- Select package `pkg:clod/com.clodhub/gift-cards` version `0.2.0`.
 - Settings to configure:
   - `minimumAmount` (integer; optional; default `3000`)
   - `maximumAmount` (integer; optional; default `50000`)

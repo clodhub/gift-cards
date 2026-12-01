@@ -47,7 +47,7 @@ No service or account of its own: cards and purchases are kept in the records st
 - `node --test tests/web.test.ts` (web, required-local; tools: node 26.5)
 
 ## Scenarios and presentation
-Pablo buys Example Studio's Relaxing Massage card (60 minutes, 75.00 EUR) for Marta: the purchase is kept while he pays, the webhook issues `KQ7M-3TXA-HP9C` and the shop emails Marta the link `/reserve?item=relaxing-massage&minutes=60&locked=true&gift=KQ7M-3TXA-HP9C`. When the massage costs 80.00 EUR a year later, the card still pays for it. A regular customer buys a pack of five Deep Facials at 20% off; staff redeem one session at each visit and the card is used up on the fifth. A 100.00 EUR card pays 60.00 EUR at the desk and keeps 40.00 EUR for the next visit.
+Pablo buys Example Shop's Example service 1 card (60 minutes, 75.00 EUR) for Marta: the purchase is kept while he pays, the webhook issues `KQ7M-3TXA-HP9C` and the shop emails Marta the link `/reserve?item=example-service-1&minutes=60&locked=true&gift=KQ7M-3TXA-HP9C`. When the service costs 80.00 EUR a year later, the card still pays for it. A regular customer buys a pack of five Example service 2s at 20% off; staff redeem one session at each visit and the card is used up on the fifth. A 100.00 EUR card pays 60.00 EUR at the desk and keeps 40.00 EUR for the next visit.
 
 ## Updates and removal
 Patch updates replace the files only. Cards and purchases are documents of the records store's `giftCards` and `giftCardPurchases` collections (`interfaces/gift-card.schema.json`, `interfaces/gift-card-purchase.schema.json`), exported and imported with the rest of the store. Removing the component leaves the cards and purchases in the store, but nothing accepts them any more.

@@ -1,6 +1,6 @@
 {
   "name": "gift-cards",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "sourceRevision": "219d7dc979278f850fe0efd83c5e11eee26c3217",
   "title": "Gift cards",
   "description": "Gift cards for an amount, a service or a pack of sessions: purchases kept from their payment (the provider's checkout or an app's payment sheet) with one-time fulfilment, cards the shop gives away, lookup, validation, redemption of a session or of part of an amount card's balance, and the purchases and cards of an address.",
@@ -87,7 +87,7 @@
     "integration": "Server: create the service once per process with `createGiftCards({ records, codes, payments })`; cards take the payments client's currency. The purchase route passes the buyer's form to `checkout(input, payment, { pack })` with the service's price looked up in the catalogue (never taken from the browser) and, for a pack, the promotion's pack price; `payment` is `{ kind: \"checkout\", successUrl, cancelUrl }` for the provider's page, where the buyer is sent to the returned `checkout.url`, or `{ kind: \"sheet\", ephemeralKeyVersion }` for an app's payment sheet, which takes the returned `sheet`. The buyer keeps the returned `id` and `token`, and `purchase(id, token)` shows the purchase (pending, paid or expired) with its card once paid. The payments webhook passes every completed payment whose metadata `kind` is `gift` to `fulfil(summary)`; when `created` is true the application sends the card's emails, with `bookingPath(card, prefix)` as the booking link. Staff pages use `lookup`, `adminView`, `redeem` (with `{ amount }` to take part of an amount card) and `issueFree`; the public code check is `validate`. A customer's wallet (an app installed after the purchases) asks `purchasesByEmail(email)` and `cardsByEmail(email)` once email verification has confirmed the address. The reservations component takes the service as its optional gift-cards input (`usable`, `cardValue`, `consume`). Browser: the purchase form checks input with `validatePurchase` and the reserve page values a card with `cardValue`, both from the web entry module.",
     "infrastructure": "No service or account of its own: cards and purchases are kept in the records store the application passes in, and payments use the payments component's account.",
     "verification": "`tests/web.test.ts` checks the settings template and its defaults, the purchase checks (required fields, addresses in lower case, bounds for amount and service cards, packs), card values against a basket (an amount card by its balance), usability, the public and staff views, booking links, the purchase kept at checkout with its payment request and metadata, a payment that cannot start leaving no purchase, an app's sheet payment that does not expire, the purchase read by its id and token (pending, paid with its card, expired after its checkout's end, then paid by a late payment), the purchases and cards of an address, fulfilment once per payment under three concurrent deliveries, refused summaries (not paid, not a gift, no such purchase, another amount or currency), free cards and code collisions, lookups of typed codes, redemption of sessions under concurrency, balances taken in parts under concurrency, expiry, late-cancellation use, export and import of the cards and purchases with the records store, and the example. The gift-cards class suite (`classes/gift-cards-class/check.mjs`) checks the shared contract against any implementation with doubles of the records store, the voucher codes and a payments client.",
-    "scenarios": "Pablo buys Example Studio's Relaxing Massage card (60 minutes, 75.00 EUR) for Marta: the purchase is kept while he pays, the webhook issues `KQ7M-3TXA-HP9C` and the shop emails Marta the link `/reserve?item=relaxing-massage&minutes=60&locked=true&gift=KQ7M-3TXA-HP9C`. When the massage costs 80.00 EUR a year later, the card still pays for it. A regular customer buys a pack of five Deep Facials at 20% off; staff redeem one session at each visit and the card is used up on the fifth. A 100.00 EUR card pays 60.00 EUR at the desk and keeps 40.00 EUR for the next visit.",
+    "scenarios": "Pablo buys Example Shop's Example service 1 card (60 minutes, 75.00 EUR) for Marta: the purchase is kept while he pays, the webhook issues `KQ7M-3TXA-HP9C` and the shop emails Marta the link `/reserve?item=example-service-1&minutes=60&locked=true&gift=KQ7M-3TXA-HP9C`. When the service costs 80.00 EUR a year later, the card still pays for it. A regular customer buys a pack of five Example service 2s at 20% off; staff redeem one session at each visit and the card is used up on the fifth. A 100.00 EUR card pays 60.00 EUR at the desk and keeps 40.00 EUR for the next visit.",
     "updates": "Patch updates replace the files only. Cards and purchases are documents of the records store's `giftCards` and `giftCardPurchases` collections (`interfaces/gift-card.schema.json`, `interfaces/gift-card-purchase.schema.json`), exported and imported with the rest of the store. Removing the component leaves the cards and purchases in the store, but nothing accepts them any more."
   },
   "agentInstructions": "Select this component for the gift-cards slot when the owner sells gift cards or promotion packs. Connect `records` to the shop's records store, `voucher-codes` to the voucher-codes component and `payments` to the payments component. Keep the amount bounds and validity unless the owner gives others; amounts are in minor units of the shop's currency.",
@@ -253,13 +253,13 @@
     {
       "reference": {
         "name": "pkg:clod/com.clodhub/gift-cards-class",
-        "version": "1.0.0",
-        "digest": "342251ae75fd9fe501d0dcfd8df43ae9309cd031d883d15d282b360100d5cd4b"
+        "version": "1.1.0",
+        "digest": "52e0cfa312182a56cbed15466d0f75abe0a334778854ec1056e0482ea34a5354"
       },
       "descriptor": {
         "format": 3,
         "name": "pkg:clod/com.clodhub/gift-cards-class",
-        "version": "1.0.0",
+        "version": "1.1.0",
         "title": "Gift cards",
         "summary": "Gift cards for an amount, a service or a pack of sessions: online purchase and one-time fulfilment, free cards, lookup and redemption",
         "category": "payments/checkout",
@@ -312,7 +312,7 @@
         "inventory": [
           {
             "path": "classes/gift-cards-class/check.mjs",
-            "digest": "1f965752be99ec75142aabb62c769c5065cf877665b544988205da5ee084df89"
+            "digest": "973cd009ca7fa13ceec9b70a2fc61a747f765fdfd360777457f0aad8019e2c25"
           },
           {
             "path": "classes/gift-cards-class/doubles.mjs",
@@ -371,8 +371,8 @@
   "implements": [
     {
       "name": "pkg:clod/com.clodhub/gift-cards-class",
-      "version": "1.0.0",
-      "digest": "342251ae75fd9fe501d0dcfd8df43ae9309cd031d883d15d282b360100d5cd4b"
+      "version": "1.1.0",
+      "digest": "52e0cfa312182a56cbed15466d0f75abe0a334778854ec1056e0482ea34a5354"
     }
   ],
   "release": {

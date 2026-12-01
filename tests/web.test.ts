@@ -10,17 +10,17 @@ import type { CheckoutResult, GiftCard } from "../implementation/server/index.ts
 import { createStore } from "./fixtures/records.ts";
 import { createCodes, createPayments } from "./fixtures/doubles.ts";
 import { importRendered, placeholders } from "./render.ts";
-import { giveMassage } from "../examples/consumer.ts";
+import { giveService } from "../examples/consumer.ts";
 
 const template = new URL("../implementation/web/settings.ts", import.meta.url);
 const DAY = 24 * 3600 * 1000;
 const START = Date.parse("2026-05-04T09:00:00.000Z");
 const buyer = { recipientName: "Marta", recipientEmail: "marta@example.com", senderName: "Pablo", senderEmail: "pablo@example.com", message: "Happy birthday", language: "en" };
-const urls = { kind: "checkout" as const, successUrl: "https://studio.example.com/en/gift-cards/success?checkout={CHECKOUT_ID}", cancelUrl: "https://studio.example.com/en/gift-cards" };
+const urls = { kind: "checkout" as const, successUrl: "https://shop.example.com/en/gift-cards/success?checkout={CHECKOUT_ID}", cancelUrl: "https://shop.example.com/en/gift-cards" };
 const sheet = { kind: "sheet" as const, ephemeralKeyVersion: "2020-08-27" };
 const basket = [
-  { itemSlug: "relaxing-massage", itemName: "Relaxing Massage", price: 6000 },
-  { itemSlug: "deep-facial", itemName: "Deep Facial", price: 8000 },
+  { itemSlug: "example-service-1", itemName: "Example service 1", price: 6000 },
+  { itemSlug: "example-service-2", itemName: "Example service 2", price: 8000 },
 ];
 
 function card(fields: Partial<GiftCard> = {}): GiftCard {
@@ -76,11 +76,11 @@ test("purchases: the fields the checkout route required, bounds for amount and i
   assert.deepEqual(validatePurchase({ ...buyer, amount: "50.5" }), { ok: false, code: "INVALID_AMOUNT" });
   // An item card names its item and is bounded too.
   assert.deepEqual(validatePurchase({ ...buyer, kind: "item", amount: 7500 }), { ok: false, code: "MISSING_ITEM" });
-  assert.deepEqual(validatePurchase({ ...buyer, kind: "item", itemName: "Relaxing Massage", amount: 60000 }), { ok: false, code: "INVALID_AMOUNT" });
+  assert.deepEqual(validatePurchase({ ...buyer, kind: "item", itemName: "Example service 1", amount: 60000 }), { ok: false, code: "INVALID_AMOUNT" });
   assert.deepEqual(validatePurchase({ ...buyer, senderName: "x".repeat(101), amount: 5000 }), { ok: false, code: "TOO_LONG" });
-  const item = validatePurchase({ ...buyer, kind: "item", itemName: "Relaxing Massage", itemSlug: "relaxing-massage", minutes: "60", amount: "7000" });
+  const item = validatePurchase({ ...buyer, kind: "item", itemName: "Example service 1", itemSlug: "example-service-1", minutes: "60", amount: "7000" });
   assert.ok(item.ok);
-  assert.deepEqual(item.purchase, { kind: "item", amount: 7000, itemName: "Relaxing Massage", itemSlug: "relaxing-massage", minutes: 60, ...buyer,
+  assert.deepEqual(item.purchase, { kind: "item", amount: 7000, itemName: "Example service 1", itemSlug: "example-service-1", minutes: 60, ...buyer,
     promotionId: null, discountPercent: null, sessionsTotal: 1 });
   const amount = validatePurchase({ ...buyer, itemName: "ignored", itemSlug: "ignored", amount: 4000, language: "" });
   assert.ok(amount.ok);
@@ -92,7 +92,7 @@ test("purchases: the fields the checkout route required, bounds for amount and i
 
 test("a pack is an item card of N sessions at the pack price, bought for oneself", () => {
   const pack = { promotionId: "p1", packSize: 4, discountPercent: 25, price: 18000 };
-  const result = validatePurchase({ senderName: "Pablo", senderEmail: "pablo@example.com", itemName: "Relaxing Massage", itemSlug: "relaxing-massage", minutes: 60 }, DEFAULT_SETTINGS, pack);
+  const result = validatePurchase({ senderName: "Pablo", senderEmail: "pablo@example.com", itemName: "Example service 1", itemSlug: "example-service-1", minutes: 60 }, DEFAULT_SETTINGS, pack);
   assert.ok(result.ok);
   assert.equal(result.purchase.kind, "item");
   assert.equal(result.purchase.amount, 18000);
@@ -100,8 +100,8 @@ test("a pack is an item card of N sessions at the pack price, bought for oneself
   assert.equal(result.purchase.discountPercent, 25);
   assert.equal(result.purchase.recipientEmail, "pablo@example.com");
   // The pack price is not held to the card bounds.
-  assert.equal(validatePurchase({ ...buyer, itemName: "Deep Facial", itemSlug: "deep-facial" }, DEFAULT_SETTINGS, { ...pack, price: 90000 }).ok, true);
-  assert.deepEqual(validatePurchase({ ...buyer, itemName: "Deep Facial" }, DEFAULT_SETTINGS, pack), { ok: false, code: "MISSING_ITEM" });
+  assert.equal(validatePurchase({ ...buyer, itemName: "Example service 2", itemSlug: "example-service-2" }, DEFAULT_SETTINGS, { ...pack, price: 90000 }).ok, true);
+  assert.deepEqual(validatePurchase({ ...buyer, itemName: "Example service 2" }, DEFAULT_SETTINGS, pack), { ok: false, code: "MISSING_ITEM" });
   assert.throws(() => validatePurchase({ ...buyer }, DEFAULT_SETTINGS, { ...pack, discountPercent: 101 }), RangeError);
   assert.throws(() => validatePurchase({ ...buyer }, DEFAULT_SETTINGS, { ...pack, promotionId: "" }), RangeError);
 });
@@ -109,12 +109,12 @@ test("a pack is an item card of N sessions at the pack price, bought for oneself
 test("card value against a basket: what is left on an amount card, an item's full price", () => {
   assert.equal(cardValue(card(), basket), 5000);
   assert.equal(cardValue(card({ balance: 1250 }), basket), 1250);
-  assert.equal(cardValue(card({ kind: "item", amount: 7000, itemSlug: "relaxing-massage", itemName: "Relaxing Massage" }), basket), 6000);
-  assert.equal(cardValue(card({ kind: "item", itemName: "  deep FACIAL " }), basket), 8000);
-  assert.equal(cardValue(card({ kind: "item", itemSlug: "hot-stones", itemName: "Deep Facial" }), basket), 0);
-  assert.equal(cardValue(card({ kind: "item", itemSlug: "deep-facial", itemName: "Deep Facial", promotionId: "p1", sessionsTotal: 4 }), basket), 8000);
-  assert.equal(cardValue(card({ kind: "item", itemName: "Deep Facial" }), [{ itemSlug: "deep-facial", itemName: "Deep Facial" }]), 0);
-  assert.equal(matchesItem(card({ kind: "item", itemSlug: "deep-facial", itemName: "x" }), { itemSlug: "deep-facial", itemName: "y" }), true);
+  assert.equal(cardValue(card({ kind: "item", amount: 7000, itemSlug: "example-service-1", itemName: "Example service 1" }), basket), 6000);
+  assert.equal(cardValue(card({ kind: "item", itemName: "  example SERVICE 2 " }), basket), 8000);
+  assert.equal(cardValue(card({ kind: "item", itemSlug: "hot-stones", itemName: "Example service 2" }), basket), 0);
+  assert.equal(cardValue(card({ kind: "item", itemSlug: "example-service-2", itemName: "Example service 2", promotionId: "p1", sessionsTotal: 4 }), basket), 8000);
+  assert.equal(cardValue(card({ kind: "item", itemName: "Example service 2" }), [{ itemSlug: "example-service-2", itemName: "Example service 2" }]), 0);
+  assert.equal(matchesItem(card({ kind: "item", itemSlug: "example-service-2", itemName: "x" }), { itemSlug: "example-service-2", itemName: "y" }), true);
   assert.equal(matchesItem(card({ kind: "item", itemName: "" }), { itemSlug: "a", itemName: "" }), false);
   assert.equal(matchesItem(card(), basket[0]), false);
 });
@@ -131,7 +131,7 @@ test("usability: missing, expired, used up, or the sessions left", () => {
 });
 
 test("views: no personal data in public, the effective status for staff", () => {
-  const view = publicView(card({ kind: "item", itemName: "Deep Facial", itemSlug: "deep-facial", promotionId: "p1", sessionsTotal: 5, sessionsUsed: 2 }));
+  const view = publicView(card({ kind: "item", itemName: "Example service 2", itemSlug: "example-service-2", promotionId: "p1", sessionsTotal: 5, sessionsUsed: 2 }));
   assert.deepEqual(Object.keys(view).sort(), ["amount", "balance", "code", "currency", "expiresAt", "itemName", "itemSlug", "kind", "minutes", "pack", "sessionsLeft", "sessionsTotal"]);
   assert.equal(view.balance, null);
   assert.equal(publicView(card({ balance: 1250 })).balance, 1250);
@@ -152,9 +152,9 @@ test("views: no personal data in public, the effective status for staff", () => 
 
 test("booking links lock the item when the card names one", () => {
   assert.equal(bookingPath(card()), "/reserve?gift=ABCD-EFGH-JKMN");
-  assert.equal(bookingPath(card(), "https://studio.example.com/en"), "https://studio.example.com/en/reserve?gift=ABCD-EFGH-JKMN");
-  assert.equal(bookingPath(card({ itemSlug: "deep-facial", minutes: 60 }), "/es"), "/es/reserve?item=deep-facial&minutes=60&locked=true&gift=ABCD-EFGH-JKMN");
-  assert.equal(bookingPath(card({ itemSlug: "deep-facial" })), "/reserve?item=deep-facial&locked=true&gift=ABCD-EFGH-JKMN");
+  assert.equal(bookingPath(card(), "https://shop.example.com/en"), "https://shop.example.com/en/reserve?gift=ABCD-EFGH-JKMN");
+  assert.equal(bookingPath(card({ itemSlug: "example-service-2", minutes: 60 }), "/es"), "/es/reserve?item=example-service-2&minutes=60&locked=true&gift=ABCD-EFGH-JKMN");
+  assert.equal(bookingPath(card({ itemSlug: "example-service-2" })), "/reserve?item=example-service-2&locked=true&gift=ABCD-EFGH-JKMN");
 });
 
 test("the service needs a store, codes and payments in one currency, and creates its indexes", async () => {
@@ -199,10 +199,10 @@ test("checkout keeps the purchase, then sends one line item, the sender as custo
     sessionsTotal: 1, token: started.token, status: "pending", currency: "EUR", payment: "checkout", checkoutId: started.checkout.id,
     createdAt: new Date(START), expiresAt: new Date(START + DAY), paidAt: null,
   });
-  await giftCards.checkout({ ...buyer, kind: "item", itemName: "Deep Facial", itemSlug: "deep-facial", amount: 8000 }, urls, { productName: "Example Studio gift card" });
-  assert.equal(payments.requests[1].lineItems[0].name, "Example Studio gift card");
-  await giftCards.checkout({ ...buyer, kind: "item", itemName: "Deep Facial", itemSlug: "deep-facial" }, urls, { pack: { promotionId: "p1", packSize: 3, discountPercent: 10, price: 21600 } });
-  assert.deepEqual(payments.requests[2].lineItems[0], { name: "3 x Deep Facial", description: "3 x Deep Facial (10% off)", amount: 21600, quantity: 1 });
+  await giftCards.checkout({ ...buyer, kind: "item", itemName: "Example service 2", itemSlug: "example-service-2", amount: 8000 }, urls, { productName: "Example Shop gift card" });
+  assert.equal(payments.requests[1].lineItems[0].name, "Example Shop gift card");
+  await giftCards.checkout({ ...buyer, kind: "item", itemName: "Example service 2", itemSlug: "example-service-2" }, urls, { pack: { promotionId: "p1", packSize: 3, discountPercent: 10, price: 21600 } });
+  assert.deepEqual(payments.requests[2].lineItems[0], { name: "3 x Example service 2", description: "3 x Example service 2 (10% off)", amount: 21600, quantity: 1 });
   await assert.rejects(giftCards.checkout({ ...buyer, amount: 5000 }, {} as never), TypeError);
   await assert.rejects(giftCards.checkout({ ...buyer, amount: 5000 }, { kind: "sheet" } as never), TypeError);
   // A payment that could not start leaves no purchase behind.
@@ -266,7 +266,7 @@ test("the purchases and cards of an address, for the customer's wallet: as bough
   const forMarta = await giftCards.checkout({ ...buyer, recipientEmail: "Marta@Example.com", amount: 5000 }, urls);
   assert.ok((await giftCards.fulfil(payments.simulated.complete(paymentOf(forMarta))!)).ok);
   advance(60_000);
-  const pack = await giftCards.checkout({ senderName: "Pablo", senderEmail: "PABLO@example.com", itemName: "Deep Facial", itemSlug: "deep-facial", minutes: 60 }, sheet,
+  const pack = await giftCards.checkout({ senderName: "Pablo", senderEmail: "PABLO@example.com", itemName: "Example service 2", itemSlug: "example-service-2", minutes: 60 }, sheet,
     { pack: { promotionId: "p1", packSize: 3, discountPercent: 10, price: 21600 } });
   assert.ok((await giftCards.fulfil(payments.simulated.complete(paymentOf(pack))!)).ok);
   advance(60_000);
@@ -286,7 +286,7 @@ test("the purchases and cards of an address, for the customer's wallet: as bough
 
 test("fulfilment issues one card per checkout, however often the webhook comes", async () => {
   const { giftCards, payments, records } = shop({ sequence: ["KQ7M-3TXA-HP9C"] });
-  const started = await giftCards.checkout({ ...buyer, kind: "item", itemName: "Relaxing Massage", itemSlug: "relaxing-massage", minutes: 60, amount: 7000 }, urls);
+  const started = await giftCards.checkout({ ...buyer, kind: "item", itemName: "Example service 1", itemSlug: "example-service-1", minutes: 60, amount: 7000 }, urls);
   assert.ok(started.ok);
   const unpaid = (await payments.checkout(paymentOf(started)))!;
   assert.deepEqual(await giftCards.fulfil(unpaid), { ok: false, code: "NOT_PAID" });
@@ -305,7 +305,7 @@ test("fulfilment issues one card per checkout, however often the webhook comes",
   const issued = later.card;
   assert.equal(issued.code, "KQ7M-3TXA-HP9C");
   assert.deepEqual({ ...issued, _id: "x" }, {
-    _id: "x", code: "KQ7M-3TXA-HP9C", kind: "item", amount: 7000, currency: "EUR", itemName: "Relaxing Massage", itemSlug: "relaxing-massage", minutes: 60,
+    _id: "x", code: "KQ7M-3TXA-HP9C", kind: "item", amount: 7000, currency: "EUR", itemName: "Example service 1", itemSlug: "example-service-1", minutes: 60,
     ...buyer, status: "issued", checkoutId: paymentOf(started), paymentReference: paid.paymentReference, issuedBy: "payment", issuedAt: new Date(START),
     redeemedAt: null, expiresAt: new Date(START + 365 * DAY), promotionId: null, discountPercent: null, sessionsTotal: 1, sessionsUsed: 0, balance: null,
   });
@@ -322,7 +322,7 @@ test("a fulfilled card keeps what the buyer paid even when the bounds changed si
   const fulfilled = await narrower.fulfil((await payments.simulated.complete(paymentOf(started)))!);
   assert.ok(fulfilled.ok);
   assert.equal(fulfilled.card.amount, 45000);
-  const pack = await giftCards.checkout({ senderName: "Pablo", senderEmail: "pablo@example.com", itemName: "Deep Facial", itemSlug: "deep-facial", minutes: 60 }, urls,
+  const pack = await giftCards.checkout({ senderName: "Pablo", senderEmail: "pablo@example.com", itemName: "Example service 2", itemSlug: "example-service-2", minutes: 60 }, urls,
     { pack: { promotionId: "p1", packSize: 5, discountPercent: 20, price: 32000 } });
   assert.ok(pack.ok);
   const packed = await giftCards.fulfil((await payments.simulated.complete(paymentOf(pack)))!);
@@ -344,7 +344,7 @@ test("free cards from the shop take a new code when theirs is taken", async () =
   assert.equal(first.card.checkoutId, "admin-AAAA-BBBB-CCCC");
   assert.equal(first.card.issuedBy, "admin");
   assert.equal(first.card.paymentReference, null);
-  const second = await giftCards.issueFree({ ...buyer, kind: "item", itemName: "Deep Facial", itemSlug: "deep-facial", amount: 8000 });
+  const second = await giftCards.issueFree({ ...buyer, kind: "item", itemName: "Example service 2", itemSlug: "example-service-2", amount: 8000 });
   assert.ok(second.ok);
   assert.notEqual(second.card.code, "AAAA-BBBB-CCCC");
   assert.deepEqual(codes.generated, ["AAAA-BBBB-CCCC", "AAAA-BBBB-CCCC", second.card.code]);
@@ -376,7 +376,7 @@ test("lookup, validate and usable read typed codes", async () => {
 
 test("redeem uses one session at a time and never more than the card has", async () => {
   const { giftCards, payments, advance } = shop();
-  const pack = await giftCards.checkout({ senderName: "Pablo", senderEmail: "pablo@example.com", itemName: "Deep Facial", itemSlug: "deep-facial" }, urls,
+  const pack = await giftCards.checkout({ senderName: "Pablo", senderEmail: "pablo@example.com", itemName: "Example service 2", itemSlug: "example-service-2" }, urls,
     { pack: { promotionId: "p1", packSize: 3, discountPercent: 10, price: 21600 } });
   assert.ok(pack.ok);
   const fulfilled = await giftCards.fulfil((await payments.simulated.complete(paymentOf(pack)))!);
@@ -436,7 +436,7 @@ test("an amount card keeps a balance: staff take part of it, never more than is 
 
 test("a late cancellation consumes a session, even of an expired card", async () => {
   const { giftCards, advance } = shop();
-  const issued = await giftCards.issueFree({ ...buyer, kind: "item", itemName: "Deep Facial", itemSlug: "deep-facial", amount: 8000 });
+  const issued = await giftCards.issueFree({ ...buyer, kind: "item", itemName: "Example service 2", itemSlug: "example-service-2", amount: 8000 });
   assert.ok(issued.ok);
   advance(400 * DAY);
   assert.equal(await giftCards.consume(issued.card.code), true);
@@ -484,12 +484,12 @@ test("cards move with the records store's export and import (migration.json), in
   await assert.rejects(moved.collection(GIFT_CARDS_COLLECTION).insertOne({ code: "KQ7M-3TXA-HP9C", checkoutId: "x" }), (error: unknown) => (error as { code?: string }).code === "duplicate-key");
 });
 
-test("the example sells a Relaxing Massage card and the recipient books with it", async () => {
+test("the example sells an Example service 1 card and the recipient books with it", async () => {
   const records = createStore();
   const payments = createPayments();
-  const result = await giveMassage({ records, codes: createCodes({ seed: 21 }), payments, complete: payments.simulated.complete });
+  const result = await giveService({ records, codes: createCodes({ seed: 21 }), payments, complete: payments.simulated.complete });
   assert.match(result.code, /^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
-  assert.equal(result.link, `https://studio.example.com/en/reserve?item=relaxing-massage&minutes=60&locked=true&gift=${result.code}`);
+  assert.equal(result.link, `https://shop.example.com/en/reserve?item=example-service-1&minutes=60&locked=true&gift=${result.code}`);
   assert.equal(result.usable, true);
   assert.equal(result.covers, 7000);
   assert.deepEqual([result.purchase, result.cards], ["paid", [result.code]]);
