@@ -1,0 +1,61 @@
+{
+  "format": 1,
+  "stores": [
+    {
+      "id": "giftCards",
+      "schema": {
+        "name": "com.clodhub/gift-card",
+        "version": "1.0.0",
+        "file": "interfaces/gift-card.schema.json"
+      }
+    },
+    {
+      "id": "giftCardPurchases",
+      "schema": {
+        "name": "com.clodhub/gift-card-purchase",
+        "version": "1.0.0",
+        "file": "interfaces/gift-card-purchase.schema.json"
+      }
+    },
+    {
+      "id": "giftCardConsumptionRequests",
+      "schema": {
+        "name": "com.clodhub/gift-card-consumption-request",
+        "version": "1.0.0",
+        "file": "interfaces/gift-card-consumption-request.schema.json"
+      }
+    }
+  ],
+  "export": [
+    {
+      "format": "ndjson",
+      "portable": true,
+      "operation": "exportAll",
+      "description": "The records export retains cards, purchases, consumption receipts and permanent request-to-card bindings."
+    }
+  ],
+  "import": [
+    {
+      "format": "ndjson",
+      "portable": true,
+      "operation": "importAll"
+    }
+  ],
+  "steps": [],
+  "verification": {
+    "counts": true,
+    "checksums": "none: compare the exported lines of the giftCards and giftCardPurchases collections in the source and the destination",
+    "sampleReadBack": 20,
+    "endToEnd": "tests/web.test.ts"
+  },
+  "limits": {
+    "maxMegabytes": 100,
+    "requiresStop": true,
+    "cannotPreserve": [
+      "cards issued or redeemed, and purchases started or paid, while the export runs"
+    ]
+  },
+  "retention": {
+    "afterRemovalDays": 0
+  }
+}
