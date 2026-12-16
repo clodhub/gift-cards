@@ -1,0 +1,53 @@
+{
+  "format": 1,
+  "stores": [
+    {
+      "id": "giftCards",
+      "schema": {
+        "name": "com.clodhub/gift-card",
+        "version": "1.0.0",
+        "file": "interfaces/gift-card.schema.json"
+      }
+    },
+    {
+      "id": "giftCardPurchases",
+      "schema": {
+        "name": "com.clodhub/gift-card-purchase",
+        "version": "1.0.0",
+        "file": "interfaces/gift-card-purchase.schema.json"
+      }
+    }
+  ],
+  "export": [
+    {
+      "format": "ndjson",
+      "portable": true,
+      "operation": "exportAll",
+      "description": "The records store's exportAll: the giftCards and giftCardPurchases collections' indexes, then one document line per card and purchase, dates as {\"$date\": ISO text}."
+    }
+  ],
+  "import": [
+    {
+      "format": "ndjson",
+      "portable": true,
+      "operation": "importAll"
+    }
+  ],
+  "steps": [],
+  "verification": {
+    "counts": true,
+    "checksums": "none: compare the exported lines of the giftCards and giftCardPurchases collections in the source and the destination",
+    "sampleReadBack": 20,
+    "endToEnd": "tests/web.test.ts"
+  },
+  "limits": {
+    "maxMegabytes": 100,
+    "requiresStop": true,
+    "cannotPreserve": [
+      "cards issued or redeemed, and purchases started or paid, while the export runs"
+    ]
+  },
+  "retention": {
+    "afterRemovalDays": 0
+  }
+}
