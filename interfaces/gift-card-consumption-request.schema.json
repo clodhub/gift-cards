@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "com.clodhub/gift-card-consumption-request",
+  "x-version": "1.0.0",
+  "description": "A permanent consumption request identifier binding in giftCardConsumptionRequests.",
+  "type": "object",
+  "properties": {
+    "_id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "code": {
+      "type": "string",
+      "description": "The card's code as com.clodhub/voucher-codes generates it, such as ABCD-EFGH-JKMN."
+    }
+  },
+  "required": [
+    "_id",
+    "code"
+  ],
+  "additionalProperties": false,
+  "x-clodhub-modules": {}
+}
